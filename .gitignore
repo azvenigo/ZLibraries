@@ -1,0 +1,48 @@
+﻿# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+
+# Executables
+*.out
+*.app
+.vs/
+CMakeFiles/
+Debug/
+Release/
+*.vcxproj
+*.vcxproj.user
+*.vcxproj.filters
+*.sln
+cmake_install.cmake
+CMakeCache.txt
+Common/helpers/ThreadPool.h_two_queues.h
+Common/helpers/SharedMemPool.h
+.vscode/tasks.json
+.cache
+build/
+build-baseline/
+BinCopy/BinCopy
+DupeScanner/DupeScanner
+Makefile

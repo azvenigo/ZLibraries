@@ -1,0 +1,264 @@
+cmake_minimum_required(VERSION 3.29.01)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_SUPPRESS_REGENERATION true)
+
+set(COMMON_PATH ${PROJECT_SOURCE_DIR}/../Common)
+
+#################################################################################
+# Compiler / Configuration Setup
+
+if (CMAKE_GENERATOR MATCHES "Visual Studio")
+    set(CMAKE_CONFIGURATION_TYPES Release Debug CACHE STRING "" FORCE)    # first listed is the IDE's default
+endif()
+
+if (MSVC)
+
+    # Use static runtime (/MT, /MTd)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY
+        "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+        CACHE STRING "" FORCE
+    )
+
+    # UTF-8 source files
+    add_compile_options(
+       /MP     # multi-processor compilation
+       /utf-8
+       /WX 
+       /Wall
+      /wd4324  # structure padding
+      /wd4505  # unreferenced function with internal linkings
+      /wd4514  # unreferenced inline function
+      /wd4625  # copy constructor implicitly deleted
+      /wd4626  # copy assignment implicitly deleted
+      /wd4668  # macro not defined, replacing with '0'
+      /wd4711  # automatic selection for inlining
+      /wd4710  # function not inlined
+      /wd4702  # unreachable code
+      /wd4820  # bytes padding added after data member
+      /wd4865  # enum underlying type change
+      /wd4866  # evaluation left to right only relevant pre C++17
+      /wd5026  # move constructor implicitly deleted
+      /wd5027  # move assignment implicitly deleted
+      /wd5039  # throwing function passed to extern "C"
+      /wd5045  # Spectre mitigation informational warning
+   )
+    
+    
+else()
+
+    add_compile_options(
+        -msha
+        -mssse3
+        -mavx
+        -mavx2
+        -march=x86-64
+        -Wall
+        -Wextra
+        -Werror
+        -Wno-unused-result
+        -Wno-unused-function
+        -Wno-ignored-qualifiers  # const on cast result type is harmless
+    )
+
+endif()
+
+# Common definitions
+add_compile_definitions(
+    _CRT_SECURE_NO_WARNINGS
+    UNICODE
+    _UNICODE
+    ENABLE_COMMAND_HISTORY
+    ENABLE_ANSI_OUT
+    ENABLE_MMIO
+    ENABLE_CLE
+    NOMINMAX
+)
+
+
+#################################################################################
+# Common Files
+
+list(APPEND COMMON_INCLUDE_DIRS 
+		${COMMON_PATH}
+		${COMMON_PATH}/zhelpers
+		${COMMON_PATH}/zhelpers/file
+		${COMMON_PATH}/mio
+		${COMMON_PATH}/json
+		)
+
+list (APPEND COMMON_SOURCE 
+    ${COMMON_PATH}/zhelpers/CLI_Parser.h        ${COMMON_PATH}/zhelpers/CLI_Parser.cpp
+    ${COMMON_PATH}/zhelpers/LoggingHelpers.h    ${COMMON_PATH}/zhelpers/LoggingHelpers.cpp
+    ${COMMON_PATH}/zhelpers/FormatHelpers.h     ${COMMON_PATH}/zhelpers/FormatHelpers.cpp
+    ${COMMON_PATH}/zhelpers/Table.h             ${COMMON_PATH}/zhelpers/Table.cpp
+    ${COMMON_PATH}/zhelpers/StringHelpers.h     ${COMMON_PATH}/zhelpers/StringHelpers.cpp
+    ${COMMON_PATH}/zhelpers/RandHelpers.h       ${COMMON_PATH}/zhelpers/RandHelpers.cpp
+    ${COMMON_PATH}/zhelpers/DebugHelpers.h
+    ${COMMON_PATH}/zhelpers/ZTally.h
+    ${COMMON_PATH}/zhelpers/ZUpdate.h           ${COMMON_PATH}/zhelpers/ZUpdate.cpp
+    ${COMMON_PATH}/zhelpers/sha.h               ${COMMON_PATH}/zhelpers/sha.cpp
+    ${COMMON_PATH}/zhelpers/ZColor.h
+    ${COMMON_PATH}/zhelpers/CLI_Editor.h        ${COMMON_PATH}/zhelpers/CLI_Editor.cpp 
+    ${COMMON_PATH}/zhelpers/CLI_WinBase.h       ${COMMON_PATH}/zhelpers/CLI_WinBase.cpp	
+    ${COMMON_PATH}/zhelpers/CLI_Common.h        ${COMMON_PATH}/zhelpers/CLI_Common.cpp	
+    ${COMMON_PATH}/zhelpers/CLI_TextEdit.h      ${COMMON_PATH}/zhelpers/CLI_TextEdit.cpp	
+    ${COMMON_PATH}/zhelpers/CLI_WinElements.h   ${COMMON_PATH}/zhelpers/CLI_WinElements.cpp	
+    ${COMMON_PATH}/zhelpers/FileHelpers.h       ${COMMON_PATH}/zhelpers/FileHelpers.cpp
+    ${COMMON_PATH}/zhelpers/ZFileIndexer.h      ${COMMON_PATH}/zhelpers/ZFileIndexer.cpp
+    ${COMMON_PATH}/zhelpers/file/ZFile.h        ${COMMON_PATH}/zhelpers/file/ZFile.cpp  
+    ${COMMON_PATH}/zhelpers/file/ZFileHTTP.h    ${COMMON_PATH}/zhelpers/file/ZFileHTTP.cpp  
+    ${COMMON_PATH}/zhelpers/file/ZFileLocal.h   ${COMMON_PATH}/zhelpers/file/ZFileLocal.cpp  
+    ${COMMON_PATH}/zhelpers/file/ZFileMMIO.h    ${COMMON_PATH}/zhelpers/file/ZFileMMIO.cpp  
+    ${COMMON_PATH}/zhelpers/file/ZFileRAM.h     ${COMMON_PATH}/zhelpers/file/ZFileRAM.cpp  
+    ${COMMON_PATH}/zhelpers/ZPath.h             ${COMMON_PATH}/zhelpers/ZPath.cpp
+    )
+    
+if(MSVC)
+	list(APPEND COMMON_LIBS 
+	   Version.lib
+	)
+endif()
+
+#################################################################################
+# libcurl
+#
+# On Windows libcurl is built from source (the Common/curl-src submodule) as a static library on
+# Schannel, Windows' own TLS, so an exe that uses it needs no DLLs beside it. Everywhere else it is
+# the system's. Both come as targets that carry their own include directories and dependencies, so
+# COMMON_INCLUDE_DIRS / COMMON_LINK_DIRS need nothing added.
+#
+# Call this from a project's CMakeLists after including this file and before
+# target_link_libraries(): it works by appending to the COMMON_LIBS list that command consumes.
+macro(common_use_curl)
+    if(WIN32)
+        common_add_static_curl()
+        list(APPEND COMMON_LIBS         CURL::libcurl_static)
+    else()
+        find_package(CURL REQUIRED)
+        list(APPEND COMMON_LIBS         CURL::libcurl)
+    endif()
+endmacro()
+
+# A function so the curl_* settings below stay out of the calling project's scope.
+function(common_add_static_curl)
+    if(TARGET libcurl_static)
+        return()    # several projects in one solution each ask for it
+    endif()
+
+    if(NOT EXISTS "${COMMON_PATH}/curl-src/CMakeLists.txt")
+        message(FATAL_ERROR
+            "Common/curl-src is empty. It is a git submodule. Run:\n"
+            "    git submodule update --init")
+    endif()
+
+    set(BUILD_SHARED_LIBS     OFF)
+    set(BUILD_STATIC_LIBS     ON)
+    set(BUILD_CURL_EXE        OFF)
+    set(BUILD_TESTING         OFF)
+    set(BUILD_EXAMPLES        OFF)
+    set(BUILD_LIBCURL_DOCS    OFF)
+    set(BUILD_MISC_DOCS       OFF)
+    set(ENABLE_CURL_MANUAL    OFF)
+    set(CURL_DISABLE_INSTALL  ON)
+    set(CURL_STATIC_CRT       ON)
+    set(CURL_USE_SCHANNEL     ON)
+    set(CURL_USE_OPENSSL      OFF)
+    set(CURL_USE_LIBSSH2      OFF)
+    set(CURL_USE_LIBPSL       OFF)
+    set(CURL_ZLIB             OFF)
+    set(CURL_BROTLI           OFF)
+    set(CURL_ZSTD             OFF)
+    set(USE_NGHTTP2           OFF)
+    set(USE_LIBIDN2           OFF)
+    set(CURL_DISABLE_LDAP     ON)
+    set(CURL_DISABLE_LDAPS    ON)
+    set(PICKY_COMPILER        OFF)
+
+    # curl declares CURL_ZLIB and friends with set(CACHE), which under its policy version would drop
+    # the plain variables above and fall back to AUTO, linking whatever the machine happens to have.
+    set(CMAKE_POLICY_DEFAULT_CMP0126 NEW)
+
+    # curl is C with its own warning settings; the /Wall /WX and UNICODE this directory compiles
+    # with would only break it. Directory properties are inherited, so lift them for the call.
+    get_directory_property(options COMPILE_OPTIONS)
+    get_directory_property(definitions COMPILE_DEFINITIONS)
+    set_directory_properties(PROPERTIES COMPILE_OPTIONS "" COMPILE_DEFINITIONS "")
+    add_subdirectory(${COMMON_PATH}/curl-src ${CMAKE_BINARY_DIR}/curl EXCLUDE_FROM_ALL)
+    set_directory_properties(PROPERTIES COMPILE_OPTIONS "${options}" COMPILE_DEFINITIONS "${definitions}")
+endfunction()
+
+
+#################################################################################
+# App version
+#
+# common_app_version(<target> <app id> [update host]) gives the target its version and the name the
+# vercheck service knows it by. An app that also defines ENABLE_UPDATE_CHECK gets the update check in
+# CLI_Parser (--update, --update_check), which asks the update host.
+#
+# The version is when it was configured, YYYY.MM.DD.HHMM, unless ZBUILD_VERSION is set in the
+# environment (build-deploy.ps1 sets it, so a release says when it was released). It goes in as
+# ZAPP_ID / ZAPP_VERSION defines and, on Windows, a version resource, which is what Explorer and
+# build-deploy.ps1 read.
+function(common_app_version target app_id)
+    if(DEFINED ENV{ZBUILD_VERSION})
+        set(version "$ENV{ZBUILD_VERSION}")
+    else()
+        string(TIMESTAMP version "%Y.%m.%d.%H%M")
+    endif()
+
+    if(NOT version MATCHES "^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$")
+        message(FATAL_ERROR "ZBUILD_VERSION \"${version}\" isn't four numbers like 2026.10.16.1432")
+    endif()
+
+    target_compile_definitions(${target} PRIVATE ZAPP_ID="${app_id}" ZAPP_VERSION="${version}")
+    if(ARGC GREATER 2)
+        target_compile_definitions(${target} PRIVATE ZAPP_UPDATE_HOST="${ARGV2}")
+    endif()
+
+    if(WIN32)
+        # The resource's binary version wants plain numbers: "0905" would read as octal.
+        set(numbers "")
+        foreach(n ${CMAKE_MATCH_1} ${CMAKE_MATCH_2} ${CMAKE_MATCH_3} ${CMAKE_MATCH_4})
+            math(EXPR n "${n}")
+            list(APPEND numbers ${n})
+        endforeach()
+        string(REPLACE ";" "," numbers "${numbers}")
+
+        set(rc "${CMAKE_CURRENT_BINARY_DIR}/${target}_version.rc")
+        file(CONFIGURE OUTPUT ${rc} CONTENT [=[
+#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @numbers@
+ PRODUCTVERSION @numbers@
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "@target@"
+            VALUE "FileVersion", "@version@"
+            VALUE "InternalName", "@app_id@"
+            VALUE "OriginalFilename", "@target@.exe"
+            VALUE "ProductName", "@target@"
+            VALUE "ProductVersion", "@version@"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+]=] @ONLY)
+        target_sources(${target} PRIVATE ${rc})
+    endif()
+endfunction()

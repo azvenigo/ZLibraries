@@ -1,0 +1,3 @@
+[submodule "Common/curl-src"]
+	path = Common/curl-src
+	url = https://github.com/curl/curl.git
