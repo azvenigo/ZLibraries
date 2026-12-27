@@ -92,7 +92,8 @@ function New-BuildVersion {
     Publish-ZRelease -App <id> -Version <v> -Files <path>[,<path>...] [-Platform <p>] [-Title <text>] [-Notes <html>]
 
     Files[0] is what the app downloads to update itself; any others (an installer) are offered on
-    the download page only. -WebDir / -WebUrl default to tools/<app>/ on www.azvenigo.com.
+    the download page only. The page has browsers save each file without its version (and _linux):
+    an app that updates in place keeps its file name. -WebDir / -WebUrl default to tools/<app>/ on www.azvenigo.com.
 
     -Platform is what ZUpdate sends as p (win64, linux, mac); the service keeps one release per
     platform and checks Files[0] is that platform's executable format. The download page belongs
@@ -129,7 +130,8 @@ function Publish-ZRelease {
 
     $links = ($Files | ForEach-Object {
         $name = Split-Path -Leaf $_
-        "<a href=""$name"">$name</a> ($([math]::Round((Get-Item -LiteralPath $_).Length / 1MB, 1)) MB)<br>"
+        $saveAs = $name.Replace("_$Version", '') -replace '_linux$', ''
+        "<a href=""$name"" download=""$saveAs"">$name</a> ($([math]::Round((Get-Item -LiteralPath $_).Length / 1MB, 1)) MB)<br>"
     }) -join "`n"
     $page = @"
 <!doctype html>
