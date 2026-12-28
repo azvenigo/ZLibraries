@@ -204,9 +204,9 @@ endfunction()
 # CLI_Parser (--update, --update_check), which asks the update host.
 #
 # The version is when it was configured, YYYY.MM.DD.HHMM, unless ZBUILD_VERSION is set in the
-# environment (build-deploy.ps1 sets it, so a release says when it was released). It goes in as
-# ZAPP_ID / ZAPP_VERSION defines and, on Windows, a version resource, which is what Explorer and
-# build-deploy.ps1 read.
+# environment (a release build sets it, so a release says when it was released). It goes in as
+# ZAPP_ID / ZAPP_VERSION defines and, on Windows, a version resource, which is what Explorer
+# shows.
 function(common_app_version target app_id)
     if(DEFINED ENV{ZBUILD_VERSION})
         set(version "$ENV{ZBUILD_VERSION}")
