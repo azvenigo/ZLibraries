@@ -7,6 +7,7 @@ common_use_curl()
 
 add_compile_definitions(
     ENABLE_UPDATE_CHECK
+    ENABLE_HTTP
 )
 
 #################################################################################
@@ -15,7 +16,25 @@ add_compile_definitions(
 set(ZNETTOOL_SOURCE
    main.cpp
    SpeedTest.h          SpeedTest.cpp
+   HTTPBench.h          HTTPBench.cpp
+   Bench.h              Bench.cpp
+   MiniHTTPServer.h     MiniHTTPServer.cpp
 )
+
+
+#################################################################################
+# Mods for this project: ZFileHTTP needs HTTPCache
+
+list(APPEND COMMON_SOURCE
+   ${ZLIBRARIES_ROOT}/zhelpers/HTTPCache.h      ${ZLIBRARIES_ROOT}/zhelpers/HTTPCache.cpp
+   ${ZLIBRARIES_ROOT}/zhelpers/ThreadPool.h
+)
+
+if(WIN32)
+    list(APPEND COMMON_LIBS
+       ws2_32.lib
+    )
+endif()
 
 
 #################################################################################

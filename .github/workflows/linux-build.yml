@@ -12,7 +12,7 @@ jobs:
       # this project requires.
       - uses: lukka/get-cmake@latest
 
-      # Windows builds libcurl from the Common/curl-src submodule; everywhere
+      # Windows builds libcurl from the external/curl-src submodule; everywhere
       # else common_use_curl() asks find_package for a system one.
       - name: Install libcurl
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev

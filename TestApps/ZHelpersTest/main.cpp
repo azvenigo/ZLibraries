@@ -1,7 +1,7 @@
 // Table checks for the zhelpers functions that need no console, network or disk.
 // Prints what fails and returns the number of failures.
 // Not in the combined build. To run it:
-//   cmake -S ZHelpersTest -B build/test
+//   cmake -S TestApps/ZHelpersTest -B build/test
 //   cmake --build build/test --config Release
 #include <cstdint>
 #include <iostream>

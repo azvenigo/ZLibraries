@@ -27,30 +27,30 @@ set(ZZIP_SOURCE
 # Mods for this project
 
 list(APPEND COMMON_SOURCE 
-   ${COMMON_PATH}/zhelpers/Crc32Fast.h      
-   ${COMMON_PATH}/zhelpers/Crc32Fast.cpp
-   ${COMMON_PATH}/zhelpers/HTTPCache.h      
-   ${COMMON_PATH}/zhelpers/HTTPCache.cpp
-   ${COMMON_PATH}/zhelpers/ThreadPool.h
+   ${ZLIBRARIES_ROOT}/zhelpers/Crc32Fast.h      
+   ${ZLIBRARIES_ROOT}/zhelpers/Crc32Fast.cpp
+   ${ZLIBRARIES_ROOT}/zhelpers/HTTPCache.h      
+   ${ZLIBRARIES_ROOT}/zhelpers/HTTPCache.cpp
+   ${ZLIBRARIES_ROOT}/zhelpers/ThreadPool.h
 )
 
 common_use_curl()
 
 list(APPEND COMMON_INCLUDE_DIRS
-   ${COMMON_PATH}/zlib
+   ${ZLIBRARIES_ROOT}/external/zlib
 )
 
 
 
 set(ZLIB_SOURCES
-   ${COMMON_PATH}/zlib/deflate.c 
-   ${COMMON_PATH}/zlib/inflate.c 
-   ${COMMON_PATH}/zlib/adler32.c 
-   ${COMMON_PATH}/zlib/zutil.c 
-   ${COMMON_PATH}/zlib/crc32.c 
-   ${COMMON_PATH}/zlib/trees.c 
-   ${COMMON_PATH}/zlib/inftrees.c 
-   ${COMMON_PATH}/zlib/inffast.c
+   ${ZLIBRARIES_ROOT}/external/zlib/deflate.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/inflate.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/adler32.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/zutil.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/crc32.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/trees.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/inftrees.c 
+   ${ZLIBRARIES_ROOT}/external/zlib/inffast.c
 )
 
 set_source_files_properties(${ZLIB_SOURCES} PROPERTIES COMPILE_OPTIONS "/w")

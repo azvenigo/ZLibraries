@@ -10,7 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_SUPPRESS_REGENERATION true)
 
-set(COMMON_PATH ${PROJECT_SOURCE_DIR}/../Common)
+set(ZLIBRARIES_ROOT ${CMAKE_CURRENT_LIST_DIR})
 
 #################################################################################
 # Compiler / Configuration Setup
@@ -87,38 +87,39 @@ add_compile_definitions(
 # Common Files
 
 list(APPEND COMMON_INCLUDE_DIRS 
-		${COMMON_PATH}
-		${COMMON_PATH}/zhelpers
-		${COMMON_PATH}/zhelpers/file
-		${COMMON_PATH}/mio
-		${COMMON_PATH}/json
+		${ZLIBRARIES_ROOT}
+		${ZLIBRARIES_ROOT}/external
+		${ZLIBRARIES_ROOT}/zhelpers
+		${ZLIBRARIES_ROOT}/zhelpers/file
+		${ZLIBRARIES_ROOT}/external/mio
+		${ZLIBRARIES_ROOT}/external/json
 		)
 
 list (APPEND COMMON_SOURCE 
-    ${COMMON_PATH}/zhelpers/CLI_Parser.h        ${COMMON_PATH}/zhelpers/CLI_Parser.cpp
-    ${COMMON_PATH}/zhelpers/LoggingHelpers.h    ${COMMON_PATH}/zhelpers/LoggingHelpers.cpp
-    ${COMMON_PATH}/zhelpers/FormatHelpers.h     ${COMMON_PATH}/zhelpers/FormatHelpers.cpp
-    ${COMMON_PATH}/zhelpers/Table.h             ${COMMON_PATH}/zhelpers/Table.cpp
-    ${COMMON_PATH}/zhelpers/StringHelpers.h     ${COMMON_PATH}/zhelpers/StringHelpers.cpp
-    ${COMMON_PATH}/zhelpers/RandHelpers.h       ${COMMON_PATH}/zhelpers/RandHelpers.cpp
-    ${COMMON_PATH}/zhelpers/DebugHelpers.h
-    ${COMMON_PATH}/zhelpers/ZTally.h
-    ${COMMON_PATH}/zhelpers/ZUpdate.h           ${COMMON_PATH}/zhelpers/ZUpdate.cpp
-    ${COMMON_PATH}/zhelpers/sha.h               ${COMMON_PATH}/zhelpers/sha.cpp
-    ${COMMON_PATH}/zhelpers/ZColor.h
-    ${COMMON_PATH}/zhelpers/CLI_Editor.h        ${COMMON_PATH}/zhelpers/CLI_Editor.cpp 
-    ${COMMON_PATH}/zhelpers/CLI_WinBase.h       ${COMMON_PATH}/zhelpers/CLI_WinBase.cpp	
-    ${COMMON_PATH}/zhelpers/CLI_Common.h        ${COMMON_PATH}/zhelpers/CLI_Common.cpp	
-    ${COMMON_PATH}/zhelpers/CLI_TextEdit.h      ${COMMON_PATH}/zhelpers/CLI_TextEdit.cpp	
-    ${COMMON_PATH}/zhelpers/CLI_WinElements.h   ${COMMON_PATH}/zhelpers/CLI_WinElements.cpp	
-    ${COMMON_PATH}/zhelpers/FileHelpers.h       ${COMMON_PATH}/zhelpers/FileHelpers.cpp
-    ${COMMON_PATH}/zhelpers/ZFileIndexer.h      ${COMMON_PATH}/zhelpers/ZFileIndexer.cpp
-    ${COMMON_PATH}/zhelpers/file/ZFile.h        ${COMMON_PATH}/zhelpers/file/ZFile.cpp  
-    ${COMMON_PATH}/zhelpers/file/ZFileHTTP.h    ${COMMON_PATH}/zhelpers/file/ZFileHTTP.cpp  
-    ${COMMON_PATH}/zhelpers/file/ZFileLocal.h   ${COMMON_PATH}/zhelpers/file/ZFileLocal.cpp  
-    ${COMMON_PATH}/zhelpers/file/ZFileMMIO.h    ${COMMON_PATH}/zhelpers/file/ZFileMMIO.cpp  
-    ${COMMON_PATH}/zhelpers/file/ZFileRAM.h     ${COMMON_PATH}/zhelpers/file/ZFileRAM.cpp  
-    ${COMMON_PATH}/zhelpers/ZPath.h             ${COMMON_PATH}/zhelpers/ZPath.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/CLI_Parser.h        ${ZLIBRARIES_ROOT}/zhelpers/CLI_Parser.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/LoggingHelpers.h    ${ZLIBRARIES_ROOT}/zhelpers/LoggingHelpers.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/FormatHelpers.h     ${ZLIBRARIES_ROOT}/zhelpers/FormatHelpers.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/Table.h             ${ZLIBRARIES_ROOT}/zhelpers/Table.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/StringHelpers.h     ${ZLIBRARIES_ROOT}/zhelpers/StringHelpers.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/RandHelpers.h       ${ZLIBRARIES_ROOT}/zhelpers/RandHelpers.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/DebugHelpers.h
+    ${ZLIBRARIES_ROOT}/zhelpers/ZTally.h
+    ${ZLIBRARIES_ROOT}/zhelpers/ZUpdate.h           ${ZLIBRARIES_ROOT}/zhelpers/ZUpdate.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/sha.h               ${ZLIBRARIES_ROOT}/zhelpers/sha.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/ZColor.h
+    ${ZLIBRARIES_ROOT}/zhelpers/CLI_Editor.h        ${ZLIBRARIES_ROOT}/zhelpers/CLI_Editor.cpp 
+    ${ZLIBRARIES_ROOT}/zhelpers/CLI_WinBase.h       ${ZLIBRARIES_ROOT}/zhelpers/CLI_WinBase.cpp	
+    ${ZLIBRARIES_ROOT}/zhelpers/CLI_Common.h        ${ZLIBRARIES_ROOT}/zhelpers/CLI_Common.cpp	
+    ${ZLIBRARIES_ROOT}/zhelpers/CLI_TextEdit.h      ${ZLIBRARIES_ROOT}/zhelpers/CLI_TextEdit.cpp	
+    ${ZLIBRARIES_ROOT}/zhelpers/CLI_WinElements.h   ${ZLIBRARIES_ROOT}/zhelpers/CLI_WinElements.cpp	
+    ${ZLIBRARIES_ROOT}/zhelpers/FileHelpers.h       ${ZLIBRARIES_ROOT}/zhelpers/FileHelpers.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/ZFileIndexer.h      ${ZLIBRARIES_ROOT}/zhelpers/ZFileIndexer.cpp
+    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFile.h        ${ZLIBRARIES_ROOT}/zhelpers/file/ZFile.cpp  
+    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileHTTP.h    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileHTTP.cpp  
+    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileLocal.h   ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileLocal.cpp  
+    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileMMIO.h    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileMMIO.cpp  
+    ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileRAM.h     ${ZLIBRARIES_ROOT}/zhelpers/file/ZFileRAM.cpp  
+    ${ZLIBRARIES_ROOT}/zhelpers/ZPath.h             ${ZLIBRARIES_ROOT}/zhelpers/ZPath.cpp
     )
     
 if(MSVC)
@@ -130,7 +131,7 @@ endif()
 #################################################################################
 # libcurl
 #
-# On Windows libcurl is built from source (the Common/curl-src submodule) as a static library on
+# On Windows libcurl is built from source (the external/curl-src submodule) as a static library on
 # Schannel, Windows' own TLS, so an exe that uses it needs no DLLs beside it. Everywhere else it is
 # the system's. Both come as targets that carry their own include directories and dependencies, so
 # COMMON_INCLUDE_DIRS / COMMON_LINK_DIRS need nothing added.
@@ -153,9 +154,9 @@ function(common_add_static_curl)
         return()    # several projects in one solution each ask for it
     endif()
 
-    if(NOT EXISTS "${COMMON_PATH}/curl-src/CMakeLists.txt")
+    if(NOT EXISTS "${ZLIBRARIES_ROOT}/external/curl-src/CMakeLists.txt")
         message(FATAL_ERROR
-            "Common/curl-src is empty. It is a git submodule. Run:\n"
+            "external/curl-src is empty. It is a git submodule. Run:\n"
             "    git submodule update --init")
     endif()
 
@@ -191,7 +192,7 @@ function(common_add_static_curl)
     get_directory_property(options COMPILE_OPTIONS)
     get_directory_property(definitions COMPILE_DEFINITIONS)
     set_directory_properties(PROPERTIES COMPILE_OPTIONS "" COMPILE_DEFINITIONS "")
-    add_subdirectory(${COMMON_PATH}/curl-src ${CMAKE_BINARY_DIR}/curl EXCLUDE_FROM_ALL)
+    add_subdirectory(${ZLIBRARIES_ROOT}/external/curl-src ${CMAKE_BINARY_DIR}/curl EXCLUDE_FROM_ALL)
     set_directory_properties(PROPERTIES COMPILE_OPTIONS "${options}" COMPILE_DEFINITIONS "${definitions}")
 endfunction()
 

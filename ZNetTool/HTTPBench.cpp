@@ -8,33 +8,33 @@
 // THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
-// HTTPBench: benchmark and test tool for ZFileHTTP/ZFileHTTPSession.
+// HTTPBench: ZNetTool's benchmark and test commands for ZFileHTTP/ZFileHTTPSession.
 //
-//   HTTPBench serve     -dir:<folder> -port:<n>
+//   ZNetTool serve     <folder> -port:<n>
 //       Runs MiniHTTPServer, a small HTTP/1.1 keep-alive file server, foreground until killed.
 //
-//   HTTPBench genfiles  -dir:<folder> -count:<n> -minsize:<n> -maxsize:<n> -seed:<n>
+//   ZNetTool genfiles  <folder> -count:<n> -minsize:<n> -maxsize:<n> -seed:<n>
 //       Writes synthetic files (fixed header + random payload) for a server to serve.
 //
-//   HTTPBench bench     -server:<url> -count:<n> -threads:<n> -strategy:{split|whole|both}
+//   ZNetTool bench     <url> -count:<n> -threads:<n> -strategy:{split|whole|both}
 //       Reads the generated files back through ZFileHTTP/ZFileHTTPSession, timing client-side
 //       throughput and printing the server's own /__stats counters.
 //
-//   HTTPBench push      -server:<url> -count:<n> -threads:<n> -connections:<n>
+//   ZNetTool push      <url> -count:<n> -threads:<n> -connections:<n>
 //       Pushes files up through the ordinary ZFile write path (Open/Write/Close), measuring the
 //       connection pool. Watch connections_accepted in the server stats: without pooling it tracks
 //       the file count one-for-one, with pooling it stays near -connections regardless of count.
 //
-//   HTTPBench outage    -server:<file url> -seconds:<n> -threads:<n> -inject
+//   ZNetTool outage    -server:<file url> -seconds:<n> -threads:<n> -inject
 //       Reads one large file slowly in cached pieces; stop and restart the server while it runs,
 //       or pass -inject to have the server fail on cue. Then verifies that the same open file
 //       reads back correctly once the server is back. -threads shares the file across readers.
 //
 // Typical loopback run:
-//   HTTPBench genfiles -dir:d:\\temp\\httpbench -count:2000 -minsize:4096 -maxsize:65536
-//   HTTPBench serve    -dir:d:\\temp\\httpbench -port:80          (leave running in one window)
-//   HTTPBench bench    -server:http://127.0.0.1:80/ -count:2000 -strategy:both
-//   HTTPBench push     -server:http://127.0.0.1:80/ -count:2000 -connections:16
+//   ZNetTool genfiles d:\temp\httpbench -count:2000 -minsize:4096 -maxsize:65536
+//   ZNetTool serve    d:\temp\httpbench -port:80          (leave running in one window)
+//   ZNetTool bench    http://127.0.0.1:80/ -count:2000 -strategy:both
+//   ZNetTool push     http://127.0.0.1:80/ -count:2000 -connections:16
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include <iostream>
@@ -53,6 +53,7 @@
 #include "zhelpers/FileHelpers.h"
 #include "MiniHTTPServer.h"
 #include "Bench.h"
+#include "HTTPBench.h"
 
 using namespace std;
 using namespace CLP;
@@ -94,18 +95,6 @@ namespace
 
         std::vector<uint8_t> data;
 
-#ifdef HTTPBENCH_BASELINE
-        // A baseline build has no ReadWholeFile (see Bench.cpp): use a sized read off the generic interface
-        int64_t nSize = pFile->GetFileSize();
-        if (nSize <= 0)
-            return "";
-        data.resize((size_t)nSize);
-        int64_t nRead = 0;
-        ec = pFile->Read(0, nSize, data.data(), nRead);
-        if (ec)
-            return "";
-        data.resize((size_t)nRead);
-#else
         auto pHTTP = std::dynamic_pointer_cast<ZFile::ZFileHTTP>(pFile);
         if (!pHTTP)
             return "";
@@ -113,7 +102,6 @@ namespace
         ec = pHTTP->ReadWholeFile(data);
         if (ec)
             return "";
-#endif
 
         return std::string((const char*)data.data(), data.size());   // explicit reinterpret, not an iterator-pair copy: uint8_t->char through std::string's range ctor trips /Wall's C4365
     }
@@ -436,26 +424,18 @@ namespace
 
     // Applies the requested connection-pool width process-wide. This has to happen before the first HTTP
     // file is opened: sessions are created inside ZFile::Open and take their pool size at construction.
-    //
-    // A baseline build has no HTTPPoolConfig to set.
     void ApplyPoolConfig()
     {
-#ifdef HTTPBENCH_BASELINE
-        zout << L"(baseline build: -connections has no effect, uploads do not use the pool)\n";
-#else
         ZFile::HTTPPoolConfig config = ZFile::GetHTTPPoolConfig();
         config.nConnectionsPerHost = (int)gnConnections;
         ZFile::SetHTTPPoolConfig(config);
-#endif
     }
 
-    // Client-side count of pooled connections opened. Not available in a baseline build.
+    // Client-side count of pooled connections opened.
     void PrintClientPoolStats()
     {
-#ifndef HTTPBENCH_BASELINE
         zout << L"  pooled connections opened (client side): "
              << ZFile::ZFileHTTPSessionManager::Instance().GetTotalHandlesCreated() << L"\n";
-#endif
         ZFile::ZFileHTTPSessionManager::Instance().PrintSessionStats();
     }
 
@@ -493,7 +473,7 @@ namespace
 
         if (gsStrategy == L"split" || gsStrategy == L"both")
         {
-            zout << L"[split] GetFileSize() + header Read + payload Read - today's real Chunk.cpp call sequence:\n";
+            zout << L"[split] GetFileSize() + header Read + payload Read:\n";
             RunOneStrategy(sServer, Bench::Strategy::Split, L"split");
             zout << L"\n";
         }
@@ -509,17 +489,8 @@ namespace
     }
 }
 
-int main(int /*argc*/, char* /*argv*/[])
+void HTTPBench::RegisterCommands(CLI_Parser& parser)
 {
-    CLI_Parser parser;
-    parser.RegisterAppDescription(L"Bootstrap for testing ZFileHTTP sync-performance fixes: serves and reads back synthetic chunk files over real ZFileHTTP/ZFileHTTPSession code, entirely within ZLibraries.\n"
-                                  L"\n"
-                                  L"Typical loopback run:\n"
-                                  L"  HTTPBench genfiles -dir:d:\\temp\\httpbench -count:2000 -minsize:4096 -maxsize:65536\n"
-                                  L"  HTTPBench serve    -dir:d:\\temp\\httpbench -port:80          (leave running in one window)\n"
-                                  L"  HTTPBench bench    -server:http://127.0.0.1:80/ -count:2000 -strategy:both\n"
-                                  L"  HTTPBench push     -server:http://127.0.0.1:80/ -count:2000 -connections:16");
-
     parser.RegisterMode(L"serve", L"Runs a small HTTP/1.1 keep-alive file server over a local directory.");
     parser.RegisterParam(L"serve", ParamDesc(L"dir", &gsDir, CLP::kRequired | CLP::kExistingPath, L"Directory to serve."));
     parser.RegisterParam(L"serve", ParamDesc(L"port", &gnPort, CLP::kNamed | CLP::kOptional, L"TCP port to listen on.", 1, 65535));
@@ -546,7 +517,7 @@ int main(int /*argc*/, char* /*argv*/[])
     parser.RegisterParam(L"bench", ParamDesc(L"count", &gnCount, CLP::kNamed | CLP::kOptional, L"Number of files to read (must match what genfiles produced).", 1, 10000000));
     parser.RegisterParam(L"bench", ParamDesc(L"threads", &gnThreads, CLP::kNamed | CLP::kOptional, L"Client-side concurrency.", 1, 4096));
     parser.RegisterParam(L"bench", ParamDesc(L"strategy", &gsStrategy, CLP::kNamed | CLP::kOptional, L"Which read strategy(ies) to run.", tWStringSet{ L"split", L"whole", L"both" })
-                                .AddLongDescription(L"split: GetFileSize() + header Read + payload Read, the Chunk.cpp call sequence.\n"
+                                .AddLongDescription(L"split: GetFileSize() + header Read + payload Read for each file.\n"
                                                     L"whole: one unranged GET per file. both: split then whole."));
     parser.RegisterParam(L"bench", ParamDesc(L"connections", &gnConnections, CLP::kNamed | CLP::kOptional, L"Connection pool width per host.", 1, 4096));
 
@@ -561,27 +532,24 @@ int main(int /*argc*/, char* /*argv*/[])
     parser.RegisterParam(L"push", ParamDesc(L"maxsize", &gnMaxSize, CLP::kNamed | CLP::kOptional, L"Maximum payload size in bytes.", 0, NO_MAX));
     parser.RegisterParam(L"push", ParamDesc(L"seed", &gnSeed, CLP::kNamed | CLP::kOptional, L"RNG seed for payload contents.", NO_MIN, NO_MAX));
 
-#ifdef ENABLE_HTTP
-    parser.RegisterParam(ParamDesc(L"skip_cert_check", &ZFile::gbSkipCertCheck, CLP::kNamed | CLP::kOptional, L"If true, bypasses certificate verification on secure connections."));
-#endif
+    for (const wchar_t* sMode : { L"probe", L"outage", L"bench", L"push" })
+        parser.RegisterParam(sMode, ParamDesc(L"skip_cert_check", &ZFile::gbSkipCertCheck, CLP::kNamed | CLP::kOptional, L"If true, bypasses certificate verification on secure connections."));
+}
 
-    Response response = parser.ParseCommandline();
-    if (response.state < 0)
-        return response.state;
-
-    if (parser.GetAppModeW() == L"serve")
+std::optional<int> HTTPBench::RunCommand(CLI_Parser& parser)
+{
+    if (parser.IsCurrentMode(L"serve"))
         return ModeServe();
-    else if (parser.GetAppModeW() == L"genfiles")
+    if (parser.IsCurrentMode(L"genfiles"))
         return ModeGenFiles();
-    else if (parser.GetAppModeW() == L"bench")
+    if (parser.IsCurrentMode(L"bench"))
         return ModeBench();
-    else if (parser.GetAppModeW() == L"push")
+    if (parser.IsCurrentMode(L"push"))
         return ModePush();
-    else if (parser.GetAppModeW() == L"probe")
+    if (parser.IsCurrentMode(L"probe"))
         return ModeProbe();
-    else if (parser.GetAppModeW() == L"outage")
+    if (parser.IsCurrentMode(L"outage"))
         return ModeOutage();
 
-    zout << L"ERROR: no mode specified. Use 'serve', 'genfiles', 'bench', 'push', 'probe' or 'outage'.\n";
-    return -1;
+    return std::nullopt;
 }

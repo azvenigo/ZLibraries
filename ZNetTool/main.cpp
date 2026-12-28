@@ -1,6 +1,7 @@
 #include <csignal>
 #include <exception>
 #include <string>
+#include "HTTPBench.h"
 #include "SpeedTest.h"
 #include "zhelpers/CLI_Parser.h"
 #include "zhelpers/FormatHelpers.h"
@@ -43,7 +44,9 @@ int main(int, char**)
 
     parser.RegisterMode(L"servers", L"Lists the test servers with their round-trip times.");
 
-    parser.RegisterAppDescription(L"Network diagnostics: HTTP latency and bandwidth tests.");
+    HTTPBench::RegisterCommands(parser);
+
+    parser.RegisterAppDescription(L"Network diagnostics: HTTP latency and bandwidth tests, and a small HTTP server with commands to test against it.");
 
     try
     {
@@ -61,6 +64,9 @@ int main(int, char**)
 
         if (parser.IsCurrentMode(L"servers"))
             return ZNT::ListServers();
+
+        if (std::optional<int> result = HTTPBench::RunCommand(parser))
+            return *result;
 
         OUT_ERR("Unknown command\n");
     }

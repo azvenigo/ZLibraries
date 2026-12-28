@@ -2,17 +2,32 @@
 
 [![Linux build](https://github.com/azvenigo/ZLibraries/actions/workflows/linux-build.yml/badge.svg)](https://github.com/azvenigo/ZLibraries/actions/workflows/linux-build.yml)
 
-My collection of general purpose, cross platform command line tools and the reusable code that backs them.
+`zhelpers` is my shared C++ code: command line parsing, colored tables, file access, threading, hashing and more. The rest of the repo is the command line tools built on it.
 
-Most of the shared functionality (command line parsing, styled table output, file helpers, threading, hashing, etc.) lives in `Common` and is used by all of the tools below.
+- [zhelpers](zhelpers/README.md): the shared code
+- [ZFileTool](ZFileTool/README.md): makes, changes and scans files
+- [Reader](Reader/README.md): file viewer for the terminal
+- [ZNetTool](ZNetTool/README.md): Internet speed test, and a small HTTP server for testing
+- [ZZip](ZZip/README.md): ZIP files, local or on a web server
+- [external](external/README.md): code by others
+- `TestApps`: small programs that try out `zhelpers`
+  - [AnsiStringTest](TestApps/AnsiStringTest/README.md): checks that it builds without `UNICODE`
+  - [CLTest](TestApps/CLTest/README.md): command line parser, progress and logging in a real console
+  - [ZHelpersTest](TestApps/ZHelpersTest/README.md): checks for the functions
+  - [VS_Launcher](TestApps/VS_Launcher/README.md): opens a solution in Visual Studio
 
 ## Building
 
-Run `cmake .` in the root folder to generate the build files (a Visual Studio solution on Windows) for all of the projects.
+```
+git clone --recursive https://github.com/azvenigo/ZLibraries
+cd ZLibraries
+cmake -S . -B build
+cmake --build build --config Release
+```
 
-`ZFileTool` and `Reader` are cross platform and build with any CMake generator (see the Linux build badge above). `ZZip` currently builds only under MSVC.
+On Windows `cmake_build.bat all -build` does the same. `ZFileTool`, `Reader` and `ZNetTool` also build on Linux, where `ZNetTool` needs the libcurl development package. `ZZip` and `CLTest` build only with Visual Studio.
 
-The repo also contains a few small internal test/validation projects (`AnsiStringTest`, `CLTest`, `VS_Launcher`) used to exercise `Common` code — not general purpose tools in their own right.
+To use `zhelpers` in another project, add this repo as a git submodule and see [zhelpers](zhelpers/README.md).
 
 ## Stream-only CLI consumers
 
@@ -33,7 +48,7 @@ supplies a page size without `sysconf`, define `MIO_PAGE_SIZE_OVERRIDE` to its a
 page size.
 
 To exercise the stream backend with the helper tests, configure
-`cmake -S ZHelpersTest -B build/test-stream -DZCLI_STREAM_ONLY=ON` and build the result.
+`cmake -S TestApps/ZHelpersTest -B build/test-stream -DZCLI_STREAM_ONLY=ON` and build the result.
 
 ## Tools
 
@@ -51,6 +66,9 @@ Creates, modifies and scans files. Commands:
 
 ### Reader
 A terminal file viewer/pager. Scrolls through and searches text files or piped input, auto-detecting text (UTF-8 / UTF-16 LE / BE) versus binary and switching between a text view and a hex view on the fly. It can page through the other files in the same folder, filter lines by text, and diff two files side by side when given two paths.
+
+### ZNetTool
+`speed` measures latency, download and upload against public servers. `serve` runs a small HTTP server, and `bench`, `push`, `probe` and `outage` test the HTTP file access in `zhelpers` against it. See the README in the `ZNetTool` folder.
 
 ### ZZip
 A tool for creating, exploring, diffing, extracting and updating files from ZIP archives, both local and hosted on remote HTTP/HTTPS servers — without downloading the whole archive first. It is multithreaded, supports ZIP64 and Deflate, and can `update` a local folder against a published archive by transferring only the files that differ (useful for fast application self-updates). Currently builds only under MSVC (Windows). See the README in the `ZZip` folder for full details and usage examples.

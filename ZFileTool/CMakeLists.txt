@@ -29,10 +29,10 @@ set(ZFILETOOL_SOURCE
 # Mods for this project
 
 list(APPEND COMMON_SOURCE
-   ${COMMON_PATH}/zhelpers/Crc32Fast.h
-   ${COMMON_PATH}/zhelpers/Crc32Fast.cpp
-   ${COMMON_PATH}/zhelpers/cdc/fastcdc.h
-   ${COMMON_PATH}/zhelpers/cdc/fastcdc.cpp
+   ${ZLIBRARIES_ROOT}/zhelpers/Crc32Fast.h
+   ${ZLIBRARIES_ROOT}/zhelpers/Crc32Fast.cpp
+   ${ZLIBRARIES_ROOT}/zhelpers/cdc/fastcdc.h
+   ${ZLIBRARIES_ROOT}/zhelpers/cdc/fastcdc.cpp
 )
 
 

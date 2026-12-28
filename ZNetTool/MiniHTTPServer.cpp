@@ -108,6 +108,17 @@ namespace
         }
         return out;
     }
+
+    // False for a path that could leave the served folder: "..", or one that names a root of its own,
+    // which operator/ would take instead of the folder ("/C:/x", "//server/share")
+    bool StaysInRootDir(const std::string& sPath)
+    {
+        if (sPath.find("..") != std::string::npos)
+            return false;
+
+        bool bLeadingSlash = !sPath.empty() && sPath.front() == '/';
+        return !fs::path(sPath.substr(bLeadingSlash ? 1 : 0)).has_root_path();
+    }
 }
 
 MiniHTTPServer::MiniHTTPServer(const std::filesystem::path& rootDir, int port) :
@@ -497,8 +508,7 @@ void MiniHTTPServer::ServeFile(intptr_t sock, const ParsedRequest& req)
         return;
     }
 
-    // Path safety: reject traversal outright rather than trying to canonicalize and compare
-    if (req.path.find("..") != std::string::npos)
+    if (!StaysInRootDir(req.path))
     {
         SendResponse(sock, 400, "Bad Request", "", nullptr, 0, bIsHead);
         return;
@@ -581,8 +591,7 @@ void MiniHTTPServer::ServeUpload(intptr_t sock, const ParsedRequest& req)
     mPostRequests++;
     mBytesIn += (uint64_t)req.body.size();
 
-    // Path safety: reject traversal outright rather than trying to canonicalize and compare
-    if (req.path.find("..") != std::string::npos)
+    if (!StaysInRootDir(req.path))
     {
         SendResponse(sock, 400, "Bad Request", "", nullptr, 0, false);
         return;

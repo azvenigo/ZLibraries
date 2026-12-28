@@ -12,5 +12,5 @@
         #include <intrin.h>
     #endif
 #else
-    #include "../sse2neon/sse2neon.h"
+    #include "../external/sse2neon/sse2neon.h"
 #endif

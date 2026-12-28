@@ -120,16 +120,8 @@ namespace Bench
         }
 
         // ZFileHTTP::ReadWholeFile(): one unranged GET for the whole file, header and payload together.
-        //
-        // HTTPBENCH_BASELINE builds this tool against a ZFileHTTP that has no ReadWholeFile or pool
-        // configuration, for comparison. The whole-file strategy then compiles to a stub that always fails,
-        // so only `-strategy:split` is meaningful.
         PerFileResult ReadWhole(const std::string& url)
         {
-#ifdef HTTPBENCH_BASELINE
-            (void)url;
-            return PerFileResult{};
-#else
             PerFileResult result;
 
             tZFilePtr pFile;
@@ -149,7 +141,6 @@ namespace Bench
             result.bSuccess = true;
             result.nBytesRead = (int64_t)data.size();
             return result;
-#endif
         }
     }
 

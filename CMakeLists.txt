@@ -10,15 +10,14 @@ add_subdirectory(ZFileTool)
 add_subdirectory(Reader)
 add_subdirectory(ZNetTool)
 
-# Builds the Common code without UNICODE/_UNICODE, so a change that only compiles as wide
+# Builds the zhelpers code without UNICODE/_UNICODE, so a change that only compiles as wide
 # strings breaks the build here rather than in some later non-Unicode app
-add_subdirectory(AnsiStringTest)
+add_subdirectory(TestApps/AnsiStringTest)
 
 # Windows-only projects
 if(MSVC)
     add_subdirectory(ZZip)
-    add_subdirectory(CLTest)
-    add_subdirectory(HTTPBench)
+    add_subdirectory(TestApps/CLTest)
 endif()
 
 ################################################################################

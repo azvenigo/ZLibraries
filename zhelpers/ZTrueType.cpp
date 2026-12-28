@@ -7,7 +7,7 @@
 #include <fstream>
 
 #define STB_TRUETYPE_IMPLEMENTATION
-#include "../stb/stb_truetype.h"
+#include "../external/stb/stb_truetype.h"
 
 using namespace std;
 namespace fs = std::filesystem;

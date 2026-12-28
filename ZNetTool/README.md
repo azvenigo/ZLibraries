@@ -1,7 +1,11 @@
 # ZNetTool
 
-Network diagnostics. The first command is `speed`, a small Internet speed test: HTTP latency
-and multi-connection download and upload bandwidth against a CDN.
+Network diagnostics:
+
+- `speed`, `servers`: a small Internet speed test. HTTP latency and multi-connection download and
+  upload bandwidth against a CDN.
+- `serve`, `genfiles`, `bench`, `push`, `probe`, `outage`: a small HTTP server, and tests of the
+  HTTP file access in `zhelpers`. See [Testing HTTP file access](#testing-http-file-access).
 
 ```
 ZNetTool speed [-server:NAME | -url:URL] [-duration:10] [-connections:8] [-max_mb:500]
@@ -208,3 +212,31 @@ Data:     45.5 MiB in 10.00 s over 8 connections
 
 `upload_url` and `upload` are left out with `-download_only`, or when the run was cancelled before
 the upload started.
+
+## Testing HTTP file access
+
+These test `ZFileHTTP`, the part of `zhelpers` that reads and writes files on a web server.
+
+- `serve`: serves a folder over HTTP. It accepts uploads into that folder from anyone who can reach
+  the port, so use it only on a network you trust.
+- `genfiles`: fills a folder with test files
+- `bench`: reads those files back and times it
+- `push`: uploads test files and times it
+- `probe`: opens one URL and says whether it can be read, and why not
+- `outage`: reads one large file while the server is stopped and restarted, and checks what it read
+
+In one window:
+
+```
+ZNetTool genfiles c:\temp\httptest -count:2000
+ZNetTool serve c:\temp\httptest -port:8080
+```
+
+In another:
+
+```
+ZNetTool bench http://127.0.0.1:8080/ -count:2000
+ZNetTool push http://127.0.0.1:8080/ -count:2000
+```
+
+`ZNetTool COMMAND ?` lists a command's options.

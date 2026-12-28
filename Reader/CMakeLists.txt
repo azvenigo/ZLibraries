@@ -22,8 +22,8 @@ set(READER_SOURCE
 )
 
 list(APPEND COMMON_SOURCE
-   ${COMMON_PATH}/zhelpers/cdc/fastcdc.h
-   ${COMMON_PATH}/zhelpers/cdc/fastcdc.cpp
+   ${ZLIBRARIES_ROOT}/zhelpers/cdc/fastcdc.h
+   ${ZLIBRARIES_ROOT}/zhelpers/cdc/fastcdc.cpp
 )
 
 

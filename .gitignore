@@ -40,5 +40,4 @@ CMakeCache.txt
 .vscode/
 .cache
 build/
-build-baseline/
 Makefile

@@ -5,7 +5,7 @@ if(PROJECT_IS_TOP_LEVEL)    # in the combined solution, leave the startup projec
     set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ZHelpersTest)
 endif()
 
-include(${CMAKE_CURRENT_LIST_DIR}/../CMakeLists_Common.txt)
+include(${CMAKE_CURRENT_LIST_DIR}/../../CMakeLists_Common.txt)
 
 option(ZCLI_STREAM_ONLY "Test the stream-only CLI backend" OFF)
 if(ZCLI_STREAM_ONLY)

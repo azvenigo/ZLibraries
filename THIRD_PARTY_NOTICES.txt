@@ -7,7 +7,7 @@ include the applicable notices for those versions as well.
 
 zlib
 ====
-Source files are in ZLibraries/Common/zlib. Used by both projects.
+Source files are in ZLibraries/external/zlib. Used by both projects.
 
 Copyright notice:
 
@@ -34,7 +34,7 @@ Copyright notice:
 
 JSON for Modern C++ (MIT)
 =========================
-Source files are in ZLibraries/Common/json/json.hpp. Includes the notices from the bundled header.
+Source files are in ZLibraries/external/json/json.hpp. Includes the notices from the bundled header.
 
 Copyright (c) 2013-2022 Niels Lohmann <https://nlohmann.me>
 Copyright (c) 2016-2021 Evan Nemerson <evan@nemerson.com>
@@ -62,7 +62,7 @@ SOFTWARE.
 
 stb (MIT option)
 ================
-See ZLibraries/Common/stb and the copies under source/plutovg-stb-*.h in PlutoVG.
+See ZLibraries/external/stb and the copies under source/plutovg-stb-*.h in PlutoVG.
 Applies to stb_image, stb_image_write, and stb_truetype. The upstream headers also offer a public-domain alternative.
 
 ALTERNATIVE A - MIT License
@@ -85,7 +85,7 @@ SOFTWARE.
 
 EasyEXIF (BSD 2-Clause)
 =======================
-Source files are in ZLibraries/Common/easyexif/exif.h and exif.cpp.
+Source files are in ZLibraries/external/easyexif/exif.h and exif.cpp.
 
 Copyright (c) 2010-2015 Mayank Lahiri
   mlahiri@gmail.com
@@ -117,7 +117,7 @@ Copyright (c) 2010-2016 Mayank Lahiri
 
 mio (MIT)
 =========
-Source files are in ZLibraries/Common/mio and ZAppFrame/external/mio.
+Source files are in ZLibraries/external/mio and ZAppFrame/external/mio.
 
 Copyright 2017 https://github.com/mandreyel
 
@@ -140,7 +140,7 @@ OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 curl
 ====
-Source files are in ZLibraries/Common/curl-src at commit 01346829096c61b372692f6dc43ffa778c6caccd.
+Source files are in ZLibraries/external/curl-src at commit 01346829096c61b372692f6dc43ffa778c6caccd.
 ZLibraries uses static libcurl with Schannel on Windows and system libcurl on Linux.
 ZAppFrame's Linux updater loads system libcurl at runtime.
 
@@ -207,7 +207,7 @@ SPDX-License-Identifier: ISC
 
 Stephan Brumme's Fast CRC32
 ===========================
-Source files are in ZLibraries/Common/zhelpers/Crc32Fast.cpp and Crc32Fast.h.
+Source files are in ZLibraries/zhelpers/Crc32Fast.cpp and Crc32Fast.h.
 Copyright (c) 2011-2016 Stephan Brumme. All rights reserved.
 Slicing-by-16 contributed by Bulat Ziganshin. Tableless bytewise CRC contributed by Hagai Gold.
 See https://create.stephan-brumme.com/crc32/ and https://create.stephan-brumme.com/disclaimer.html
@@ -225,7 +225,7 @@ and to alter it and redistribute it freely, subject to the following restriction
 
 Code adapted from Kui Wang's sha256 (Apache 2.0)
 ================================================
-The source file is ZLibraries/Common/zhelpers/sha.cpp. ZAppFrame's SDL build compiles it.
+The source file is ZLibraries/zhelpers/sha.cpp. ZAppFrame's SDL build compiles it.
 The non-intrinsic implementation was adapted for ZLibraries from https://github.com/wangkui0508/sha256.
 Upstream credits B-Con/crypto-algorithms and noloader/SHA-Intrinsics. See their acknowledgments in the upstream README.
 
@@ -433,7 +433,7 @@ Upstream credits B-Con/crypto-algorithms and noloader/SHA-Intrinsics. See their 
 
 FastCDC (MIT)
 =============
-Source files are Common/zhelpers/cdc/fastcdc.cpp and fastcdc.h. The code was adapted from
+Source files are zhelpers/cdc/fastcdc.cpp and fastcdc.h. The code was adapted from
 https://github.com/sleepybishop/fastcdc. Its upstream README credits the original research,
 iscc/fastcdc-py, and ronomon/deduplication. The licenses for those referenced implementations
 are reproduced below to retain the provenance chain.
@@ -512,7 +512,7 @@ SOFTWARE.
 
 sse2neon (MIT)
 ==============
-Source files are in Common/sse2neon. Only used on ARM processors.
+Source files are in external/sse2neon. Only used on ARM processors.
 
 sse2neon is freely redistributable under the MIT License.
 
