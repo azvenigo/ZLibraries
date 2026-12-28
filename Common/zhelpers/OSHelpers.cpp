@@ -502,8 +502,15 @@ namespace OSH
     fs::path ExecutablePath()
     {
         error_code ec;
-        const fs::path exe = fs::read_symlink("/proc/self/exe", ec);
-        return ec ? fs::path() : exe;
+        std::string sExe = fs::read_symlink("/proc/self/exe", ec).string();
+        if (ec)
+            return fs::path();
+
+        // Said of a running exe that an update has been renamed over: the name leads to the new one.
+        const std::string kDeleted(" (deleted)");
+        if (sExe.ends_with(kDeleted) && !fs::exists(sExe, ec))
+            sExe.resize(sExe.size() - kDeleted.size());
+        return sExe;
     }
 #endif
 
