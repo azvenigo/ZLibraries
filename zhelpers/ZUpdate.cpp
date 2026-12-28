@@ -402,6 +402,11 @@ namespace ZUpdate
                     !curl.easy_getinfo || !curl.easy_cleanup || !curl.easy_strerror)
                     return nullptr;
 
+                // Nothing waits for the check at exit, so OpenSSL's own cleanup there would free
+                // what its thread is still using. (OPENSSL_INIT_NO_ATEXIT, before anything else inits it)
+                if (auto initCrypto = (int (*)(uint64_t, const void*))dlsym(pLib, "OPENSSL_init_crypto"))
+                    initCrypto(0x00080000, nullptr);
+
                 // Once, before any other thread can be in curl: it isn't thread-safe.
                 if (curl.global_init(Curl::kGlobalDefault) != 0)
                     return nullptr;
