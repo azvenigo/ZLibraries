@@ -30,7 +30,7 @@
     #pragma comment(lib, "winhttp.lib")
     #pragma comment(lib, "bcrypt.lib")
     #define ZUPDATE_SUPPORTED
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__APPLE__)
     #include "sha.h"
     #include <dlfcn.h>
     #include <fcntl.h>
@@ -38,6 +38,18 @@
     #include <unistd.h>
     #include <ctime>
     #include <cstring>
+    #ifdef __APPLE__
+        #include <CoreFoundation/CoreFoundation.h>
+        #include <Security/Security.h>
+        #include <crt_externs.h>
+        #include <mach-o/dyld.h>
+        #include <spawn.h>
+        #include <sys/wait.h>
+        #include <cerrno>
+        #include <climits>
+        #include <filesystem>
+        #include <vector>
+    #endif
     #define ZUPDATE_SUPPORTED
 #endif
 
@@ -327,7 +339,18 @@ namespace ZUpdate
             return _isatty(_fileno(stderr)) != 0;
         }
 
-#elif defined(__linux__)
+#elif defined(ZUPDATE_SUPPORTED)
+#ifdef __APPLE__
+        std::string ExePath()
+        {
+            char buf[PATH_MAX];
+            char resolved[PATH_MAX];
+            uint32_t nSize = sizeof(buf);
+            if (_NSGetExecutablePath(buf, &nSize) != 0 || !realpath(buf, resolved))
+                return {};
+            return resolved;
+        }
+#else
         std::string ExePath()
         {
             std::string sPath(256, '\0');
@@ -344,6 +367,7 @@ namespace ZUpdate
                 sPath.resize(sPath.size() * 2);
             }
         }
+#endif
 
         std::string ExeName()
         {
@@ -353,7 +377,7 @@ namespace ZUpdate
 
         // libcurl, loaded when first needed rather than linked: every desktop has libcurl.so.4, but linking
         // it would mean its headers to build and its presence to start at all. Its ABI is stable, so the
-        // few calls and option numbers are declared here.
+        // few calls and option numbers are declared here. macOS has its own.
         struct Curl
         {
             enum : int
@@ -386,7 +410,11 @@ namespace ZUpdate
         {
             static const Curl* pCurl = []() -> const Curl*
             {
+#ifdef __APPLE__
+                void* pLib = dlopen("/usr/lib/libcurl.4.dylib", RTLD_NOW | RTLD_LOCAL);
+#else
                 void* pLib = dlopen("libcurl.so.4", RTLD_NOW | RTLD_LOCAL);
+#endif
                 if (!pLib)
                     return nullptr;
 
@@ -514,6 +542,200 @@ namespace ZUpdate
             SHA::SHA256Hash mHash;
         };
 
+        // The release into fd, which it closes: the size and hash published for it, starting with sMagic,
+        // and on disk before anything is swapped (see the Windows half). kUpdated when it is all there;
+        // otherwise sNew is deleted.
+        eResult Download(const Release& release, int fd, const std::string& sNew, const std::string& sMagic, const char* pNotIt, std::string& sError)
+        {
+            Sha256 hash;
+            int64_t nReceived = 0;
+            auto onData = [&](const char* pData, size_t nLen)
+            {
+                if (nReceived == 0 && (nLen < sMagic.size() || memcmp(pData, sMagic.data(), sMagic.size()) != 0))
+                {
+                    sError = pNotIt;
+                    return false;
+                }
+
+                nReceived += (int64_t)nLen;
+                if (nReceived > release.nSize)
+                {
+                    sError = "the download is bigger than the release";
+                    return false;
+                }
+
+                while (nLen > 0)
+                {
+                    const ssize_t nWritten = write(fd, pData, nLen);
+                    if (nWritten <= 0)
+                    {
+                        sError = "couldn't write " + sNew;
+                        return false;
+                    }
+                    hash.Update(pData, (size_t)nWritten);
+                    pData += nWritten;
+                    nLen -= (size_t)nWritten;
+                }
+                return true;
+            };
+
+            bool bOK = Get(release.sUrl, kFetchTimeoutMS, onData, sError);
+            if (bOK && fsync(fd) != 0)
+            {
+                sError = "couldn't write " + sNew;
+                bOK = false;
+            }
+            close(fd);
+
+            if (!bOK)
+            {
+                unlink(sNew.c_str());
+                if (sError == "not found")
+                    sError = "the release file isn't on the server";
+                return kDownloadFailed;
+            }
+
+            std::string sExpected(release.sSha256);
+            for (char& c : sExpected)
+                c = (char)tolower((unsigned char)c);
+
+            if (nReceived != release.nSize || hash.Hex() != sExpected)
+            {
+                unlink(sNew.c_str());
+                sError = "the download doesn't match the published release";
+                return kBadDownload;
+            }
+            return kUpdated;
+        }
+
+#ifdef __APPLE__
+        // The app's bundle, "" when the exe isn't in one.
+        std::string BundlePath()
+        {
+            const std::string sExe(ExePath());
+            const size_t nEnd = sExe.rfind(".app/Contents/MacOS/");
+            return nEnd == std::string::npos ? std::string() : sExe.substr(0, nEnd + 4);
+        }
+
+        // The folders an update makes beside the app, hidden: what it is putting together, renamed once
+        // it holds the app that was replaced.
+        std::string BesidePrefix(const std::string& sBundle, const char* pKind)
+        {
+            const size_t nName = sBundle.find_last_of('/') + 1;
+            return sBundle.substr(0, nName) + "." + sBundle.substr(nName) + pKind;
+        }
+        constexpr const char* kUpdateFolder = ".update.";
+        constexpr const char* kOldFolder    = ".old.";
+
+        // What an earlier update left beside the app. A recent one that wasn't finished is left alone
+        // in case another copy is applying it right now.
+        void CleanUpBeside(const std::string&)
+        {
+            const std::string sBundle(BundlePath());
+            if (sBundle.empty())
+                return;
+
+            const std::string sOld(BesidePrefix(sBundle, kOldFolder));
+            const std::string sUpdate(BesidePrefix(sBundle, kUpdateFolder));
+
+            // Listed first, then deleted.
+            std::vector<std::filesystem::path> leftovers;
+            std::error_code ec;
+            for (std::filesystem::directory_iterator it(std::filesystem::path(sBundle).parent_path(), ec), end; !ec && it != end; it.increment(ec))
+            {
+                const std::string s(it->path().string());
+                struct stat st;
+                if (s.starts_with(sOld) || (s.starts_with(sUpdate) && stat(s.c_str(), &st) == 0 && time(nullptr) > st.st_mtime + 3600))
+                    leftovers.push_back(it->path());
+            }
+            for (const std::filesystem::path& p : leftovers)
+                std::filesystem::remove_all(p, ec);
+        }
+
+        // Unpacks a zip as Finder does, with what a signature needs kept.
+        bool Unzip(const std::string& sZip, const std::string& sFolder)
+        {
+            const char* args[] = { "/usr/bin/ditto", "-x", "-k", sZip.c_str(), sFolder.c_str(), nullptr };
+            pid_t pid = 0;
+            int nStatus = 0;
+            if (posix_spawn(&pid, args[0], nullptr, nullptr, (char* const*)args, *_NSGetEnviron()) != 0)
+                return false;
+            while (waitpid(pid, &nStatus, 0) < 0)
+            {
+                if (errno != EINTR)
+                    return false;
+            }
+            return WIFEXITED(nStatus) && WEXITSTATUS(nStatus) == 0;
+        }
+
+        // Releases a CoreFoundation object.
+        template <typename T>
+        struct Ref
+        {
+            T ref = nullptr;
+            ~Ref() { if (ref) CFRelease(ref); }
+        };
+
+        bool PathUrl(const std::string& sPath, Ref<CFURLRef>& url)
+        {
+            url.ref = CFURLCreateFromFileSystemRepresentation(nullptr, (const UInt8*)sPath.data(), (CFIndex)sPath.size(), true);
+            return url.ref != nullptr;
+        }
+
+        // Whether an app is whole and is this one by its signature: what macOS itself goes by for the
+        // same app from the same developer. Never so for a build signed ad hoc, which is only itself.
+        bool SameSigner(const std::string& sApp)
+        {
+            Ref<CFURLRef> url;
+            Ref<SecCodeRef> self;
+            Ref<SecStaticCodeRef> own;
+            Ref<SecStaticCodeRef> other;
+            Ref<SecRequirementRef> requirement;
+            const SecCSFlags nFlags = kSecCSStrictValidate | kSecCSCheckAllArchitectures | kSecCSCheckNestedCode;
+            return PathUrl(sApp, url) &&
+                   SecCodeCopySelf(kSecCSDefaultFlags, &self.ref) == errSecSuccess &&
+                   SecCodeCopyStaticCode(self.ref, kSecCSDefaultFlags, &own.ref) == errSecSuccess &&
+                   SecCodeCopyDesignatedRequirement(own.ref, kSecCSDefaultFlags, &requirement.ref) == errSecSuccess &&
+                   SecStaticCodeCreateWithPath(url.ref, kSecCSDefaultFlags, &other.ref) == errSecSuccess &&
+                   SecStaticCodeCheckValidity(other.ref, nFlags, requirement.ref) == errSecSuccess;
+        }
+
+        std::string BundleVersion(const std::string& sApp)
+        {
+            Ref<CFURLRef> url;
+            Ref<CFDictionaryRef> info;
+            char buf[128] = {};
+            if (PathUrl(sApp, url))
+                info.ref = CFBundleCopyInfoDictionaryInDirectory(url.ref);
+            if (info.ref)
+            {
+                CFTypeRef value = CFDictionaryGetValue(info.ref, kCFBundleVersionKey);
+                if (!value || CFGetTypeID(value) != CFStringGetTypeID() || !CFStringGetCString((CFStringRef)value, buf, sizeof(buf), kCFStringEncodingUTF8))
+                    return {};
+            }
+            return buf;
+        }
+
+        // sNew takes sApp's place and sApp goes to sNew's: in one step where the disk can, so that there
+        // is an app at sApp throughout.
+        bool SwapApps(const std::string& sNew, const std::string& sApp)
+        {
+            if (renamex_np(sNew.c_str(), sApp.c_str(), RENAME_SWAP) == 0)
+                return true;
+            if (errno != ENOTSUP && errno != EINVAL)
+                return false;
+
+            const std::string sAside(sNew + ".old");
+            if (rename(sApp.c_str(), sAside.c_str()) != 0)
+                return false;
+            if (rename(sNew.c_str(), sApp.c_str()) != 0)
+            {
+                rename(sAside.c_str(), sApp.c_str());
+                return false;
+            }
+            return true;
+        }
+#else
         // A download that never got swapped in, left by an update that was cut short. A recent one is
         // left alone in case another copy is applying it right now. (The swap itself leaves nothing.)
         void CleanUpBeside(const std::string& sExe)
@@ -523,6 +745,7 @@ namespace ZUpdate
             if (stat(sNew.c_str(), &st) == 0 && time(nullptr) > st.st_mtime + 3600)
                 unlink(sNew.c_str());
         }
+#endif
 
         bool StderrIsConsole()
         {
@@ -780,68 +1003,11 @@ namespace ZUpdate
         }
         fchmod(fd, nMode);
 
-        Sha256 hash;
-        int64_t nReceived = 0;
-        auto onData = [&](const char* pData, size_t nLen)
-        {
-            // A release published for another platform (a service that answers every platform with
-            // the Windows build) would pass the size and hash checks and leave nothing that runs.
-            if (nReceived == 0 && (nLen < 4 || memcmp(pData, "\x7f" "ELF", 4) != 0))
-            {
-                sError = "the release isn't a Linux program";
-                return false;
-            }
-
-            nReceived += (int64_t)nLen;
-            if (nReceived > release.nSize)
-            {
-                sError = "the download is bigger than the release";
-                return false;
-            }
-
-            while (nLen > 0)
-            {
-                const ssize_t nWritten = write(fd, pData, nLen);
-                if (nWritten <= 0)
-                {
-                    sError = "couldn't write " + sNew;
-                    return false;
-                }
-                hash.Update(pData, (size_t)nWritten);
-                pData += nWritten;
-                nLen -= (size_t)nWritten;
-            }
-            return true;
-        };
-
-        bool bOK = Get(release.sUrl, kFetchTimeoutMS, onData, sError);
-
-        // On disk before the rename makes it the exe (see the Windows half).
-        if (bOK && fsync(fd) != 0)
-        {
-            sError = "couldn't write " + sNew;
-            bOK = false;
-        }
-        close(fd);
-
-        if (!bOK)
-        {
-            unlink(sNew.c_str());
-            if (sError == "not found")
-                sError = "the release file isn't on the server";
-            return kDownloadFailed;
-        }
-
-        std::string sExpected(release.sSha256);
-        for (char& c : sExpected)
-            c = (char)tolower((unsigned char)c);
-
-        if (nReceived != release.nSize || hash.Hex() != sExpected)
-        {
-            unlink(sNew.c_str());
-            sError = "the download doesn't match the published release";
-            return kBadDownload;
-        }
+        // A release published for another platform (a service that answers every platform with
+        // the Windows build) would pass the size and hash checks and leave nothing that runs.
+        const eResult result = Download(release, fd, sNew, "\x7f" "ELF", "the release isn't a Linux program", sError);
+        if (result != kUpdated)
+            return result;
 
         // One atomic rename. The running process keeps the file it was started from until it exits;
         // the name now leads to the new one.
@@ -854,9 +1020,84 @@ namespace ZUpdate
 
         return kUpdated;
 #else
-        (void)release;
-        sError = "updating isn't supported on this platform";
-        return kUnsupported;
+        if (release.sSha256.size() != 64 || release.nSize <= 0)
+        {
+            sError = "the release doesn't say what its file should be";
+            return kBadDownload;
+        }
+
+        const std::string sApp(BundlePath());
+        if (sApp.empty())
+        {
+            sError = "this copy isn't an app";
+            return kUnsupported;
+        }
+
+        // A download started where it was saved runs from a read-only copy macOS makes elsewhere, and
+        // one started from its disk image is read-only too. Neither is a place to put the new one.
+        const char* pMoveIt = "move it to the Applications folder and open it from there first";
+        if (sApp.find("/AppTranslocation/") != std::string::npos)
+        {
+            sError = pMoveIt;
+            return kUnsupported;
+        }
+
+        std::string sFolder(BesidePrefix(sApp, kUpdateFolder) + "XXXXXX");
+        if (!mkdtemp(sFolder.data()))
+        {
+            const bool bReadOnly = errno == EROFS;
+            sError = bReadOnly ? pMoveIt : "can't write beside " + sApp;
+            return bReadOnly ? kUnsupported : kNotWritable;
+        }
+
+        auto Fail = [&](eResult result, const char* pError)
+        {
+            if (pError)
+                sError = pError;
+            std::error_code ec;
+            std::filesystem::remove_all(sFolder, ec);
+            return result;
+        };
+
+        const std::string sZip(sFolder + "/download.zip");
+        const int fd = open(sZip.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (fd < 0)
+            return Fail(kNotWritable, "couldn't write the download");
+
+        const eResult result = Download(release, fd, sZip, "PK\x03\x04", "the release isn't a Mac app", sError);
+        if (result != kUpdated)
+            return Fail(result, nullptr);
+
+        const std::string sUnpacked(sFolder + "/new");
+        if (!Unzip(sZip, sUnpacked))
+            return Fail(kBadDownload, "couldn't unpack the download");
+        unlink(sZip.c_str());
+
+        // The one app in it, whatever this copy has been renamed to.
+        std::string sNew;
+        std::error_code ec;
+        for (std::filesystem::directory_iterator it(sUnpacked, ec), end; !ec && it != end; it.increment(ec))
+        {
+            if (it->path().extension() == ".app" && !it->is_symlink(ec))
+                sNew = it->path().string();
+        }
+        if (sNew.empty())
+            return Fail(kBadDownload, "the release isn't a Mac app");
+
+        // An older release is signed just as well, so it has to be the one that was offered too.
+        if (!SameSigner(sNew))
+            return Fail(kBadDownload, "the download isn't signed as this copy is");
+        if (BundleVersion(sNew) != release.sLatest)
+            return Fail(kBadDownload, "the download is another version");
+
+        sync();
+        if (!SwapApps(sNew, sApp))
+            return Fail(kSwapFailed, "couldn't move the new app into place");
+
+        // The running process goes on from the app that was replaced, so that stays until the next Start().
+        std::string sOld(BesidePrefix(sApp, kOldFolder) + sFolder.substr(sFolder.size() - 6));
+        rename(sFolder.c_str(), sOld.c_str());
+        return kUpdated;
 #endif
     }
 

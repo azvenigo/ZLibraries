@@ -22,6 +22,12 @@
 // from the new build deletes the .old. On Linux <exe>.new is renamed over the exe in one step, and
 // nothing is left over. The running process carries on as the old version until it exits.
 //
+// On a Mac the release is a zip of the .app, and the whole app is replaced. Besides the size and
+// sha256 it has to be signed as the running one is (so a build signed ad hoc can't update) and be the
+// version that was offered. It is put together in a hidden folder beside the app, which afterwards
+// holds the old one until the next Start(). A copy macOS runs from its download folder or a disk
+// image can't be replaced: Apply() says to move it to Applications.
+//
 // Built with ENABLE_TALLY, the check carries the pending ZTally batch and the install id, and the
 // server's ack is applied on the app's own thread, in Available() or at exit. A lost ack only
 // means the same batch is sent again, which the server drops.
@@ -31,8 +37,8 @@
 //
 // Windows: WinHTTP + BCrypt, linked from here. Linux: libcurl.so.4, loaded at run time (no build
 // dependency; without it the check fails silently like any other), and sha.cpp, which the app
-// builds alongside. Elsewhere Start() does nothing and Check()/Apply() report that updating isn't
-// supported.
+// builds alongside. macOS: the same with its own libcurl, and the Security and CoreFoundation
+// frameworks, which the app links.
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 namespace ZUpdate
@@ -50,10 +56,10 @@ namespace ZUpdate
     enum eResult
     {
         kUpdated,
-        kUnsupported,       // not on this platform
+        kUnsupported,       // not from where this copy runs
         kNotWritable,       // can't create a file beside the exe (e.g. under Program Files)
         kDownloadFailed,
-        kBadDownload,       // size or sha256 didn't match, or the release names neither
+        kBadDownload,       // size, sha256 or signature didn't match, or the release names neither
         kSwapFailed         // the renames failed; the running exe was put back
     };
 
