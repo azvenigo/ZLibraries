@@ -240,15 +240,18 @@ namespace ZTrueType
         if (!sHome.empty())
             folders.push_back(fs::path(sHome) / ".fonts");
 
-        string sDataDirs = Env("XDG_DATA_DIRS");
-        if (sDataDirs.empty())
-            sDataDirs = "/usr/local/share:/usr/share";
+        // The standard places are searched whatever the variable says: some sessions set it without them.
+        const string sDataDirs = Env("XDG_DATA_DIRS") + ":/usr/local/share:/usr/share";
         size_t nStart = 0;
         while (nStart <= sDataDirs.size())
         {
             const size_t nEnd = std::min(sDataDirs.find(':', nStart), sDataDirs.size());
             if (nEnd > nStart)
-                folders.push_back(fs::path(sDataDirs.substr(nStart, nEnd - nStart)) / "fonts");
+            {
+                const fs::path folder = (fs::path(sDataDirs.substr(nStart, nEnd - nStart)) / "fonts").lexically_normal();
+                if (std::find(folders.begin(), folders.end(), folder) == folders.end())
+                    folders.push_back(folder);
+            }
             nStart = nEnd + 1;
         }
 #endif
