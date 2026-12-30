@@ -1,11 +1,11 @@
 # ZZip
-A cross platform tool for creating, exploring, diffing, extracting and updating local files from ZIP files both local and on remote HTTP servers.
+A tool for creating, exploring, diffing, extracting and updating local files from ZIP files both local and on remote HTTP servers. For now it builds only on Windows, with Visual Studio.
 
 # Main Features
 
-* Cross Platform
-  * Uses libcurl for networking.
-  * TLS through the system: Schannel on Windows, the distribution's libcurl elsewhere.
+* Networking
+  * Uses libcurl.
+  * TLS through Schannel, which is part of Windows.
 * ZIP file support
   * ZIP64 support (for very large zip archives.)
   * Deflate support

@@ -6,7 +6,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/../CMakeLists_Common.txt)
 common_use_curl()
 
 add_compile_definitions(
-    ENABLE_UPDATE_CHECK
     ENABLE_HTTP
 )
 
@@ -52,4 +51,5 @@ include_directories(${COMMON_INCLUDE_DIRS})
 link_directories(${COMMON_LINK_DIRS})
 add_executable(ZNetTool ${ZNETTOOL_SOURCE} ${COMMON_SOURCE})
 target_link_libraries(ZNetTool ${COMMON_LIBS})
-common_app_version(ZNetTool znettool www.azvenigo.com)
+common_app_version(ZNetTool znettool)
+common_update_check(ZNetTool)

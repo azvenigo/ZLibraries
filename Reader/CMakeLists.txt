@@ -5,10 +5,6 @@ set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT Reader)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../CMakeLists_Common.txt)
 
-add_compile_definitions(
-    ENABLE_UPDATE_CHECK
-)
-
 
 #################################################################################
 # Reader
@@ -41,4 +37,5 @@ include_directories(${COMMON_INCLUDE_DIRS})
 link_directories(${COMMON_LINK_DIRS})
 add_executable(Reader ${READER_SOURCE} ${COMMON_SOURCE})
 target_link_libraries(Reader ${COMMON_LIBS})
-common_app_version(Reader reader www.azvenigo.com)
+common_app_version(Reader reader)
+common_update_check(Reader)

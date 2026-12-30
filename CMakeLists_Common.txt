@@ -54,12 +54,18 @@ if (MSVC)
     
 else()
 
+    # x86 only. On ARM the SSE intrinsics come from sse2neon (see zhelpers/SIMD.h).
+    if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+        add_compile_options(
+            -msha
+            -mssse3
+            -mavx
+            -mavx2
+            -march=x86-64
+        )
+    endif()
+
     add_compile_options(
-        -msha
-        -mssse3
-        -mavx
-        -mavx2
-        -march=x86-64
         -Wall
         -Wextra
         -Werror
@@ -204,6 +210,10 @@ endfunction()
 # vercheck service knows it by. An app that also defines ENABLE_UPDATE_CHECK gets the update check in
 # CLI_Parser (--update, --update_check), which asks the update host.
 #
+# common_update_check(<target>) is for the tools here, which name no host of their own. It takes the
+# host from ZUPDATE_HOST, given as -DZUPDATE_HOST=<host> or set in the environment, and turns the
+# update check on for the target. With no host set the target builds without the update check.
+#
 # The version is when it was configured, YYYY.MM.DD.HHMM, unless ZBUILD_VERSION is set in the
 # environment (a release build sets it, so a release says when it was released). It goes in as
 # ZAPP_ID / ZAPP_VERSION defines and, on Windows, a version resource, which is what Explorer
@@ -261,5 +271,16 @@ BEGIN
 END
 ]=] @ONLY)
         target_sources(${target} PRIVATE ${rc})
+    endif()
+endfunction()
+
+function(common_update_check target)
+    set(host "${ZUPDATE_HOST}")
+    if(NOT host AND DEFINED ENV{ZUPDATE_HOST})
+        set(host "$ENV{ZUPDATE_HOST}")
+    endif()
+
+    if(host)
+        target_compile_definitions(${target} PRIVATE ENABLE_UPDATE_CHECK ZAPP_UPDATE_HOST="${host}")
     endif()
 endfunction()

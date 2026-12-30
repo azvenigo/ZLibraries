@@ -27,6 +27,8 @@ cmake --build build --config Release
 
 On Windows `cmake_build.bat all -build` does the same. `ZFileTool`, `Reader` and `ZNetTool` also build on Linux, where `ZNetTool` needs the libcurl development package. `ZZip` and `CLTest` build only with Visual Studio.
 
+`ZFileTool`, `Reader` and `ZNetTool` can check a server for a newer build of themselves. That is off unless the server is named when configuring, with `-DZUPDATE_HOST=<host>` or a `ZUPDATE_HOST` environment variable.
+
 To use `zhelpers` in another project, add this repo as a git submodule and see [zhelpers](zhelpers/README.md).
 
 ## Stream-only CLI consumers

@@ -33,6 +33,15 @@ enum class FileKind
 
 FileKind DetectFileKind(const uint8_t* data, size_t size)
 {
+    // A byte order mark settles it. FF FE 00 00 is left out: that one is UTF-32.
+    if (size >= 2)
+    {
+        if (data[0] == 0xFF && data[1] == 0xFE && !(size >= 4 && data[2] == 0 && data[3] == 0))
+            return FileKind::kUtf16LE;
+        if (data[0] == 0xFE && data[1] == 0xFF)
+            return FileKind::kUtf16BE;
+    }
+
     if (size < 4)
         return FileKind::kText8;
 
@@ -83,6 +92,39 @@ FileKind DetectFileKind(const uint8_t* data, size_t size)
         return FileKind::kBinary;
 
     return FileKind::kText8;
+}
+
+// Judged from the first 16K. Too little to judge is taken as binary.
+FileKind DetectFileKind(const ZFile::tZFileRAMBasePtr& pFile)
+{
+    const int64_t kSampleSize = 16 * 1024;
+    int64_t sampleSize = pFile->GetFileSize();
+    if (sampleSize > kSampleSize)
+        sampleSize = kSampleSize;
+
+    if (sampleSize > 8)
+        return DetectFileKind(pFile->GetBuffer(), (size_t)sampleSize);
+
+    return FileKind::kBinary;
+}
+
+// What the text view reads a file as: 8-bit unless it is UTF-16
+FileKind TextKind(FileKind kind)
+{
+    if (kind == FileKind::kBinary)
+        return FileKind::kText8;
+
+    return kind;
+}
+
+ReaderWin::Encoding ToEncoding(FileKind kind)
+{
+    if (kind == FileKind::kUtf16LE)
+        return ReaderWin::kUtf16LE;
+    if (kind == FileKind::kUtf16BE)
+        return ReaderWin::kUtf16BE;
+
+    return ReaderWin::k8Bit;
 }
 
 bool ScanFolder(ZPath folder, tZPathVector& paths)
@@ -209,14 +251,17 @@ int main(int /*argc*/, char** /*argv*/)
 
     bool bPiped = false;
     FileKind kind = FileKind::kBinary;
+    FileKind textKind = FileKind::kText8;   // what the text view reads the current file as
 
     int64_t curFileIndex = -1;
 
     if (pFile)
     {
         bPiped = true;
-        // The type of piped input isn't detected
-        kind = FileKind::kText8;
+        // Piped input always opens as text. It is only looked at for UTF-16, so that a stray zero
+        // byte doesn't send it to the hex view.
+        textKind = TextKind(DetectFileKind(pFile));
+        kind = textKind;
     }
     else
     {
@@ -240,15 +285,8 @@ int main(int /*argc*/, char** /*argv*/)
 
         ScanFolder(pFile->GetPath().ToFSPath().parent_path(), curFolderFiles);
 
-        const int64_t kSampleSize = 16 * 1024;
-        int64_t sampleSize = pMMIOFile->GetFileSize();
-        if (sampleSize > kSampleSize)
-            sampleSize = kSampleSize;
-
-        if (sampleSize > 8)
-        {
-            kind = DetectFileKind(pMMIOFile->GetBuffer(), (size_t)sampleSize);
-        }
+        kind = DetectFileKind(pFile);
+        textKind = TextKind(kind);
     }
 
 
@@ -275,23 +313,26 @@ int main(int /*argc*/, char** /*argv*/)
             BinaryWin::ExitCode ret = binaryWin.Execute();
             if (ret == BinaryWin::kShowText)
             {
-                kind = FileKind::kText8;
+                kind = textKind;
             }
             else if (ret == BinaryWin::kNextFile)
             {
                 ZFile::ZFileMMIO* pMMIOFile = static_cast<ZFile::ZFileMMIO*>(pFile.get());
-                loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, 1);
+                if (loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, 1))
+                    textKind = TextKind(DetectFileKind(pFile));
             }
             else if (ret == BinaryWin::kPrevFile)
             {
                 ZFile::ZFileMMIO* pMMIOFile = static_cast<ZFile::ZFileMMIO*>(pFile.get());
-                loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, -1);
+                if (loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, -1))
+                    textKind = TextKind(DetectFileKind(pFile));
             }
             else
                 break;
         }
         else
         {
+            readerWin.SetEncoding(ToEncoding(kind));
             readerWin.SetFile(pFile);
 
             if (bPiped)
@@ -315,12 +356,14 @@ int main(int /*argc*/, char** /*argv*/)
             else if (ret == ReaderWin::kNextFile)
             {
                 ZFile::ZFileMMIO* pMMIOFile = static_cast<ZFile::ZFileMMIO*>(pFile.get());
-                loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, 1);
+                if (loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, 1))
+                    kind = textKind = TextKind(DetectFileKind(pFile));
             }
             else if (ret == ReaderWin::kPrevFile)
             {
                 ZFile::ZFileMMIO* pMMIOFile = static_cast<ZFile::ZFileMMIO*>(pFile.get());
-                loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, -1);
+                if (loadNextFile(pFile->GetPath(), curFolderFiles, *pMMIOFile, -1))
+                    kind = textKind = TextKind(DetectFileKind(pFile));
             }
             else
                 break;

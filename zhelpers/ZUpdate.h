@@ -4,8 +4,8 @@
 #include <string>
 
 //////////////////////////////////////////////////////////////////////////////////////////////////
-// ZUpdate: checks the vercheck service (github.com/azvenigo/ZVersionCheck) for a newer build of
-// the running app, and on request replaces the running exe with it.
+// ZUpdate: checks the vercheck service for a newer build of the running app, and on request
+// replaces the running exe with it.
 //
 //   ZUpdate::SetHost("www.example.com");                // the server that runs the service
 //   ZUpdate::Start("zfiletool", ZAPP_VERSION, true);    // returns at once

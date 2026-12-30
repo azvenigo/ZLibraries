@@ -5,10 +5,6 @@ set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ZFileTool
 
 include(${CMAKE_CURRENT_LIST_DIR}/../CMakeLists_Common.txt)
 
-add_compile_definitions(
-    ENABLE_UPDATE_CHECK
-)
-
 #################################################################################
 # ZFileTool
 
@@ -51,4 +47,5 @@ include_directories(${COMMON_INCLUDE_DIRS})
 link_directories(${COMMON_LINK_DIRS})
 add_executable(ZFileTool ${ZFILETOOL_SOURCE} ${COMMON_SOURCE})
 target_link_libraries(ZFileTool ${COMMON_LIBS})
-common_app_version(ZFileTool zfiletool www.azvenigo.com)
+common_app_version(ZFileTool zfiletool)
+common_update_check(ZFileTool)

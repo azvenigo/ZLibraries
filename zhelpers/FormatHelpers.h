@@ -132,7 +132,7 @@ const uint64_t WHITE_ON_GRAY = ((uint64_t)WHITE << 32) | GRAY;
 #define ANSI_BG_BLACK_A        "\x1b[40m"
 #define ANSI_BG_RED_A          "\x1b[41m"
 #define ANSI_BG_GREEN_A        "\x1b[42m"
-#define ANSI_BG_BLU_AE         "\x1b[44m"
+#define ANSI_BG_BLUE_A         "\x1b[44m"
 #define ANSI_BG_YELLOW_A       "\x1b[43m"
 #define ANSI_BG_PURPLE_A       "\x1b[45m"
 #define ANSI_BG_CYAN_A         "\x1b[46m"
@@ -654,9 +654,38 @@ public:
 
     //--- ANSI text <-> channels ----------------------------------------------
 
+    // The 256-color palette (38;5;n / 48;5;n) as ARGB: 0-15 are the basic and bright colors as the
+    // cases in FromAnsiImpl map them, 16-231 a 6x6x6 color cube and 232-255 a ramp of grays.
+    static uint32_t Ansi256ToARGB(int n)
+    {
+        static const uint32_t first16[16] =
+        {
+            0xFF000000, 0xFFFF0000, 0xFF00FF00, 0xFFFFFF00, 0xFF0000FF, 0xFFFF00FF, 0xFF00FFFF, 0xFFFFFFFF,
+            0xFF808080, 0xFFFF6060, 0xFF60FF60, 0xFFFFFF60, 0xFF6060FF, 0xFFFF60FF, 0xFF60FFFF, 0xFFFFFFFF
+        };
+
+        if (n < 0)
+            n = 0;
+        if (n > 255)
+            n = 255;
+
+        if (n < 16)
+            return first16[n];
+
+        if (n < 232)
+        {
+            static const uint32_t level[6] = { 0, 95, 135, 175, 215, 255 };
+            n -= 16;
+            return 0xFF000000 | (level[n / 36] << 16) | (level[(n / 6) % 6] << 8) | level[n % 6];
+        }
+
+        uint32_t gray = (uint32_t)(8 + (n - 232) * 10);
+        return 0xFF000000 | (gray << 16) | (gray << 8) | gray;
+    }
+
     // Parses a run of SGR sequences into this attribute and returns how many characters were
     // consumed (0 if pChars does not begin with a recognized escape). Handles truecolor
-    // (38;2/48;2), the 16 basic colors and the 8 bright ones.
+    // (38;2/48;2), 256-color (38;5/48;5), the 16 basic colors and the 8 bright ones.
     template<typename CharT>
     int64_t FromAnsiImpl(const CharT* pChars)
     {
@@ -728,8 +757,8 @@ public:
                                         }
                                         else if (colorType == 5 && i < codeCount) // 256-color
                                         {
-                                            // 256-color: 38;5;n, not supported
-                                            i++; // skip the color index
+                                            // 256-color: 38;5;n
+                                            SetFG(Ansi256ToARGB(codes[i++]));
                                         }
                                     }
                                     break;
@@ -748,8 +777,8 @@ public:
                                         }
                                         else if (colorType == 5 && i < codeCount) // 256-color
                                         {
-                                            // 256-color: 48;5;n, not supported
-                                            i++; // skip the color index
+                                            // 256-color: 48;5;n
+                                            SetBG(Ansi256ToARGB(codes[i++]));
                                         }
                                     }
                                     break;

@@ -20,6 +20,14 @@ namespace CLP
             kNextFile = 3
         };
 
+        // How the bytes of the file are read as text
+        enum Encoding
+        {
+            k8Bit,
+            kUtf16LE,
+            kUtf16BE
+        };
+
 
         ReaderWin() : WinInfo() {}
 
@@ -33,6 +41,7 @@ namespace CLP
         void            Paint(tConsoleBuffer& backBuf);
 
         bool            SetFile(ZFile::tZFileRAMBasePtr pFile, bool bPiped = false);
+        void            SetEncoding(Encoding encoding) { mEncoding = encoding; }    // before SetFile
 
         void            SetFilter(std::wstring filter) { sCurFilterText = filter; mbWindowInvalid = true; }
 
@@ -62,6 +71,7 @@ namespace CLP
 
         ZFile::tZFileRAMBasePtr    mpFile;
         bool        is_piped = false;
+        Encoding    mEncoding = k8Bit;
 
         std::wstring sCurFindText;
         int64_t      nCurFindCount; // number of instances of search text

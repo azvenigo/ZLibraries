@@ -85,18 +85,42 @@ namespace CLP
         int64_t row_num = 1;
         if (style.wrapping == Style::CHAR_WRAP)
         {
+            // A character is one byte, or for UTF-16 two. An odd last byte of UTF-16 is left out.
+            const int64_t unit = (mEncoding == k8Bit) ? 1 : 2;
+            const int64_t count = size / unit;
+
+            auto charAt = [&](int64_t n) -> wchar_t
+            {
+                const uint8_t* p = pStartFile + n * unit;
+                if (mEncoding == kUtf16LE)
+                    return (wchar_t)(p[0] | (p[1] << 8));
+                if (mEncoding == kUtf16BE)
+                    return (wchar_t)((p[0] << 8) | p[1]);
+                return (wchar_t)p[0];
+            };
+
+            // 8-bit text shows its visible ASCII. UTF-16 shows everything but control characters, the
+            // byte order mark and surrogates (a cell holds one 16-bit character).
+            auto shown = [&](wchar_t c) -> bool
+            {
+                if (mEncoding == k8Bit)
+                    return SH::isVisibleAscii(SH::w2s(c));
+
+                return c >= 32 && c != 127 && c != 0xFEFF && !(c >= 0xD800 && c <= 0xDFFF);
+            };
+
             int64_t i = 0;
             wstring sLine;
-            do
+            while (i < count)
             {
-                wchar_t c = (wchar_t) pStartFile[i];
+                wchar_t c = charAt(i);
                 if (c == L'\n' || c == L'\r')
                 {
                     computed_rows.push_back({ row_num++, sLine });
                     mTextArea.r = std::max<int64_t>(mTextArea.r, (int64_t)sLine.length());
                     sLine.clear();
 
-                    if (i + 1 < size && pStartFile[(size_t)i + 1] == '\n')
+                    if (i + 1 < count && charAt(i + 1) == L'\n')
                         i++;
                 }
                 else if ((int64_t)sLine.length() >= drawArea.w())
@@ -105,16 +129,16 @@ namespace CLP
                     mTextArea.r = std::max<int64_t>(mTextArea.r, (int64_t)sLine.length());
                     sLine.clear();
                     
-                    if (SH::isVisibleAscii(SH::w2s(c)))
+                    if (shown(c))
                         sLine += c;
                 }
                 else
                 {
-                    if (SH::isVisibleAscii(SH::w2s(c)))
+                    if (shown(c))
                         sLine += c;
                 }
                 i++;
-            } while (i < size);
+            }
 
             if (!sLine.empty())
             {

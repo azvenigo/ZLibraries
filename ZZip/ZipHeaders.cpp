@@ -771,8 +771,8 @@ uint64_t cZipCD::GetTotalUncompressedBytes()
 bool cZipCD::ComputeCDRecords(uint64_t nStartOfCDOffset)
 {
     // Only single "disk" archives are supported
-    mEndOfCDRecord.mComment = "Test comment!";
-    mEndOfCDRecord.mNumBytesOfComment = 13;
+    mEndOfCDRecord.mComment.clear();
+    mEndOfCDRecord.mNumBytesOfComment = 0;
     mEndOfCDRecord.mNumBytesOfCD = (uint32_t)Size();
     mEndOfCDRecord.mNumTotalRecords = (uint16_t)mCDFileHeaderList.size();
     mEndOfCDRecord.mNumCDRecordsThisDisk = mEndOfCDRecord.mNumTotalRecords;
